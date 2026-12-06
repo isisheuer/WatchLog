@@ -40,6 +40,8 @@ function Router() {
       <Route path="/lists" component={Lists} />
       <Route path="/lists/:id" component={ListDetail} />
       <Route path="/profile" component={Profile} />
+      <Route path="/privacidade" component={Privacy} />
+      <Route path="/termos" component={Terms} />
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
@@ -61,7 +63,17 @@ function PageFallback() {
 }
 
 function Gate() {
+  const [location] = useLocation();
   const { user, loading } = useAuth();
+
+  // Páginas legais são públicas: o Google precisa de as abrir sem login.
+  if (LEGAL_PATHS.includes(location)) {
+    return (
+      <Suspense fallback={<Splash />}>
+        {location === "/privacidade" ? <Privacy /> : <Terms />}
+      </Suspense>
+    );
+  }
 
   if (loading) return <Splash />;
   if (!user) return <Welcome />;
@@ -88,3 +100,9 @@ export default function App() {
     </ErrorBoundary>
   );
 }
+const Privacy = lazy(() => import("./pages/Legal"));
+const Terms = lazy(() =>
+  import("./pages/Legal").then(module => ({ default: module.Terms }))
+);
+
+const LEGAL_PATHS = ["/privacidade", "/termos"];

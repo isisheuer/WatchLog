@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Link } from "wouter";
 import { useEffect, useRef } from "react";
 import { BookMarked, ChartLine, ListChecks, Loader2, PlaySquare } from "lucide-react";
 import { LogoMark, Wordmark } from "@/components/Logo";
@@ -79,8 +80,16 @@ export default function Welcome() {
         </section>
       </main>
 
-      <footer className="relative z-10 container pb-8 text-[11px] text-muted-foreground/70">
-        Este produto usa a API do TMDB, mas não é endossado ou certificado pelo TMDB.
+      <footer className="relative z-10 container space-y-2 pb-8 text-[11px] text-muted-foreground/70">
+        <p>Este produto usa a API do TMDB, mas não é endossado ou certificado pelo TMDB.</p>
+        <p className="flex gap-3">
+          <Link href="/privacidade" className="underline-offset-2 transition hover:text-foreground hover:underline">
+            Política de privacidade
+          </Link>
+          <Link href="/termos" className="underline-offset-2 transition hover:text-foreground hover:underline">
+            Termos de serviço
+          </Link>
+        </p>
       </footer>
     </div>
   );

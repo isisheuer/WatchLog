@@ -47,6 +47,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             Este produto usa a API do TMDB, mas não é endossado ou certificado pelo TMDB.
             Pôsteres, sinopses e episódios pertencem aos seus respectivos detentores.
           </p>
+          <p className="mt-2 flex gap-3">
+            <Link href="/privacidade" className="transition hover:text-foreground">
+              Política de privacidade
+            </Link>
+            <Link href="/termos" className="transition hover:text-foreground">
+              Termos de serviço
+            </Link>
+          </p>
         </footer>
       </div>
       <BottomNav />

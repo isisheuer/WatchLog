@@ -8,6 +8,8 @@
     { "path": "/stats", "title": "Estatísticas" },
     { "path": "/lists", "title": "Minhas listas" },
     { "path": "/lists/:id", "title": "Lista" },
-    { "path": "/profile", "title": "Perfil" }
+    { "path": "/profile", "title": "Perfil" },
+    { "path": "/privacidade", "title": "Política de privacidade" },
+    { "path": "/termos", "title": "Termos de serviço" }
   ]
 }

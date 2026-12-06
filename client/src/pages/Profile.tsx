@@ -298,6 +298,15 @@ export default function Profile() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <footer className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-4 text-[11px] text-muted-foreground">
+        <Link href="/privacidade" className="transition hover:text-foreground">
+          Política de privacidade
+        </Link>
+        <Link href="/termos" className="transition hover:text-foreground">
+          Termos de serviço
+        </Link>
+      </footer>
     </div>
   );
 }
