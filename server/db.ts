@@ -564,6 +564,39 @@ export async function listLists(userId: number) {
   return rows.map(row => ({ ...row.list, itemCount: Number(row.itemCount) }));
 }
 
+/** Listas do usuário com até três pôsteres de capa, em duas consultas no total. */
+export async function listListsWithPreviews(userId: number) {
+  const rows = await listLists(userId);
+  if (rows.length === 0) return [];
+
+  const db = await requireDb();
+  const items = await db
+    .select({
+      listId: listItems.listId,
+      posterPath: titles.posterPath,
+      position: listItems.position,
+      addedAt: listItems.addedAt,
+    })
+    .from(listItems)
+    .innerJoin(titles, eq(listItems.titleId, titles.id))
+    .where(
+      inArray(
+        listItems.listId,
+        rows.map(row => row.id)
+      )
+    )
+    .orderBy(asc(listItems.position), desc(listItems.addedAt));
+
+  const previews = new Map<number, string[]>();
+  for (const item of items) {
+    const bucket = previews.get(item.listId) ?? [];
+    if (bucket.length < 3 && item.posterPath) bucket.push(item.posterPath);
+    previews.set(item.listId, bucket);
+  }
+
+  return rows.map(row => ({ ...row, posters: previews.get(row.id) ?? [] }));
+}
+
 export async function getList(listId: number) {
   const db = await requireDb();
   const [row] = await db.select().from(lists).where(eq(lists.id, listId)).limit(1);

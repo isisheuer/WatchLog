@@ -261,6 +261,10 @@ class SDKServer {
     // 1. Prefer the session cookie (regular OAuth login).
     const cookies = this.parseCookies(req.headers.cookie);
     let sessionToken = cookies.get(COOKIE_NAME);
+    // Sessão do login com Google (a única oferecida na interface).
+    if (!sessionToken) {
+      sessionToken = cookies.get(GOOGLE_COOKIE_NAME);
+    }
     if (!sessionToken && req.path.startsWith("/api/scheduled/")) {
       const ticket = cookies.get("app_session_id");
       const identity = await this.verifySession(ticket);
@@ -297,7 +301,7 @@ class SDKServer {
     let user = await db.getUserByOpenId(sessionUserId);
 
     // If user not in DB, sync from OAuth server automatically
-    if (!user) {
+    if (!user && !sessionUserId.startsWith(GOOGLE_OPEN_ID_PREFIX)) {
       try {
         const userInfo = await this.getUserInfoWithJwt(sessionToken ?? "");
         await db.upsertUser({
@@ -355,3 +359,4 @@ function buildCronUser(
 }
 
 export const sdk = new SDKServer();
+import { GOOGLE_COOKIE_NAME, GOOGLE_OPEN_ID_PREFIX } from "@shared/const";

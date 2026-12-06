@@ -1,8 +1,10 @@
 import React, { useState } from "react";
-import { BookMarked, ChartLine, ListChecks, Loader2, LogIn, PlaySquare } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { BookMarked, ChartLine, ListChecks, Loader2, PlaySquare } from "lucide-react";
 import { LogoMark, Wordmark } from "@/components/Logo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
-import { startLogin } from "@/const";
+import { useTheme } from "@/contexts/ThemeContext";
+import { trpc } from "@/lib/trpc";
 
 const FEATURES = [
   {
@@ -23,17 +25,6 @@ const FEATURES = [
 ];
 
 export default function Welcome() {
-  const [loggingIn, setLoggingIn] = useState(false);
-
-  const handleLogin = () => {
-    setLoggingIn(true);
-    try {
-      startLogin();
-    } catch {
-      setLoggingIn(false);
-    }
-  };
-
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_15%_-10%,var(--amber-soft),transparent_55%)]" />
@@ -65,20 +56,9 @@ export default function Welcome() {
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <button
-              type="button"
-              onClick={handleLogin}
-              disabled={loggingIn}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-black/10 transition hover:brightness-105 active:scale-[0.99] disabled:opacity-70">
-              {loggingIn ? (
-                <Loader2 size={16} className="animate-spin" />
-              ) : (
-                <LogIn size={16} strokeWidth={2.2} />
-              )}
-              {loggingIn ? "Abrindo login…" : "Entrar com Manus"}
-            </button>
+            <GoogleLoginButton />
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Seus dados ficam na sua conta e sincronizam
+              Entre com sua conta Google. Seus dados ficam nela e sincronizam
               <br className="hidden sm:block" /> entre iPhone e iPad.
             </p>
           </div>
@@ -151,6 +131,143 @@ function Ticket() {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ----------------------------- login Google ----------------------------- */
+
+type GoogleCredentialResponse = { credential?: string };
+
+/** Tipagem mínima do Google Identity Services (evita conflito com o mapa). */
+type GoogleAccounts = {
+  accounts: {
+    id: {
+      initialize: (config: {
+        client_id: string;
+        callback: (response: GoogleCredentialResponse) => void;
+        ux_mode?: "popup" | "redirect";
+        auto_select?: boolean;
+      }) => void;
+      renderButton: (parent: HTMLElement, options: Record<string, unknown>) => void;
+    };
+  };
+};
+
+function getGoogleAccounts(): GoogleAccounts | undefined {
+  return (window as unknown as { google?: GoogleAccounts }).google;
+}
+
+let gisLoader: Promise<void> | null = null;
+
+/** Carrega o Google Identity Services uma única vez. */
+function loadGoogleScript(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  if (getGoogleAccounts()?.accounts?.id) return Promise.resolve();
+  if (gisLoader) return gisLoader;
+
+  gisLoader = new Promise<void>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      gisLoader = null;
+      reject(new Error("Não foi possível carregar o login do Google."));
+    };
+    document.head.appendChild(script);
+  });
+
+  return gisLoader;
+}
+
+function GoogleLoginButton() {
+  const utils = trpc.useUtils();
+  const { theme } = useTheme();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const config = trpc.auth.googleConfig.useQuery(undefined, { staleTime: Infinity });
+
+  const login = trpc.auth.googleLogin.useMutation({
+    onSuccess: async () => {
+      setError(null);
+      await utils.auth.me.invalidate();
+    },
+    onError: err => setError(err.message),
+  });
+
+  // A mutação muda de identidade a cada render; guardar em ref evita
+  // reconstruir o botão do Google sem necessidade.
+  const mutateRef = useRef(login.mutate);
+  mutateRef.current = login.mutate;
+
+  const clientId = config.data?.clientId ?? null;
+
+  useEffect(() => {
+    if (!clientId) return;
+    let cancelled = false;
+
+    loadGoogleScript()
+      .then(() => {
+        const google = getGoogleAccounts();
+        if (cancelled || !google || !containerRef.current) return;
+        google.accounts.id.initialize({
+          client_id: clientId,
+          ux_mode: "popup",
+          auto_select: false,
+          callback: response => {
+            if (response.credential) {
+              mutateRef.current({ idToken: response.credential });
+            } else {
+              setError("O Google não devolveu as credenciais. Tente de novo.");
+            }
+          },
+        });
+        containerRef.current.innerHTML = "";
+        google.accounts.id.renderButton(containerRef.current, {
+          type: "standard",
+          theme: theme === "dark" ? "filled_black" : "outline",
+          size: "large",
+          shape: "pill",
+          text: "signin_with",
+          logo_alignment: "left",
+          locale: "pt-BR",
+          width: 280,
+        });
+      })
+      .catch(() => setError("Não foi possível carregar o login do Google."));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [clientId, theme]);
+
+  if (config.isLoading) {
+    return (
+      <div className="flex h-12 w-[280px] items-center justify-center rounded-full border border-border">
+        <Loader2 size={16} className="animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!clientId) {
+    return (
+      <p className="max-w-[280px] text-xs leading-relaxed text-rosewood">
+        O login com Google ainda não foi configurado neste site.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <div ref={containerRef} className="min-h-[44px] [color-scheme:light]" />
+      {login.isPending && (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Loader2 size={12} className="animate-spin" /> Entrando…
+        </p>
+      )}
+      {error && <p className="max-w-[280px] text-xs leading-relaxed text-rosewood">{error}</p>}
     </div>
   );
 }

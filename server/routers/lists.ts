@@ -14,6 +14,9 @@ async function requireOwnedList(userId: number, listId: number) {
 export const listsRouter = router({
   list: protectedProcedure.query(({ ctx }) => db.listLists(ctx.user.id)),
 
+  /** Listas com pôsteres de capa — usado pela biblioteca. */
+  overview: protectedProcedure.query(({ ctx }) => db.listListsWithPreviews(ctx.user.id)),
+
   detail: protectedProcedure
     .input(z.object({ id: z.number().int().positive() }))
     .query(async ({ ctx, input }) => {

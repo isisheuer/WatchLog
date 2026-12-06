@@ -54,7 +54,9 @@
 }
 
 /* Sala de projeção (escuro, padrão) */
-.dark {
+/* html.dark tem prioridade sobre :root, independente da ordem dos blocos. */
+html.dark {
+  color-scheme: dark;
   --radius: 0.85rem;
   --background: oklch(0.17 0.008 65);
   --foreground: oklch(0.94 0.012 82);
@@ -98,6 +100,7 @@
 
 /* Programa de cinema (claro) */
 :root {
+  color-scheme: light;
   --radius: 0.85rem;
   --background: oklch(0.968 0.012 84);
   --foreground: oklch(0.225 0.012 62);

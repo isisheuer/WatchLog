@@ -13,7 +13,6 @@ import {
   Tv,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { PosterCard, PosterRow } from "@/components/PosterCard";
 import { RowSkeleton } from "@/components/Skeletons";
@@ -21,7 +20,6 @@ import { Stars } from "@/components/Stars";
 import {
   backdropUrl,
   formatDate,
-  greeting,
   posterSmall,
   ratingToStars,
 } from "@/lib/format";
@@ -29,7 +27,6 @@ import { trpc } from "@/lib/trpc";
 import { useRefresh } from "@/lib/useRefresh";
 
 export default function Home() {
-  const { user } = useAuth();
   const { data, isLoading, error } = trpc.home.overview.useQuery();
   const trending = trpc.catalog.trending.useQuery({ mediaType: "all", window: "week" });
   const popularMovies = trpc.catalog.popular.useQuery({ mediaType: "movie" });
@@ -45,7 +42,6 @@ export default function Home() {
     onError: err => toast.error(err.message),
   });
 
-  const firstName = (user?.displayName ?? user?.name ?? "").split(" ")[0];
   const counts = data?.counts;
   const isEmpty = (counts?.titles ?? 0) === 0;
 
@@ -54,12 +50,8 @@ export default function Home() {
       <section className="relative overflow-hidden">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_70%_at_10%_0%,var(--amber-soft),transparent_60%)]" />
         <div className="container relative pb-2 pt-6 sm:pt-8">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber">
-            {formatDate(new Date().toISOString(), "EEEE, d 'de' MMMM")}
-          </p>
-          <h1 className="font-display mt-2 text-balance text-[2rem] font-medium leading-[1.1] tracking-tight sm:text-5xl">
-            {greeting()}
-            {firstName ? `, ${firstName}` : ""}.
+          <h1 className="font-display text-balance text-[2rem] font-medium leading-[1.1] tracking-tight sm:text-5xl">
+            Sua estante de cinema.
           </h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
             {isEmpty

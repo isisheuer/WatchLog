@@ -1,6 +1,17 @@
 import { useMemo, useState } from "react";
 import { Link, useSearch } from "wouter";
-import { ArrowUpDown, BookMarked, Search, SlidersHorizontal, X } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpDown,
+  BookMarked,
+  Globe2,
+  ListPlus,
+  Lock,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,7 +27,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
 import { PosterCard, PosterGrid } from "@/components/PosterCard";
 import { PosterSkeleton } from "@/components/Skeletons";
-import { ratingToStars, type LibraryStatus } from "@/lib/format";
+import { posterUrl, ratingToStars, type LibraryStatus } from "@/lib/format";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 
@@ -109,6 +120,8 @@ export default function Library() {
         <CountCard label="Assistindo" value={counts?.watching ?? 0} tone="text-sea" />
         <CountCard label="Favoritos" value={counts?.favorites ?? 0} tone="text-rosewood" />
       </div>
+
+      <LibraryLists />
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -354,5 +367,125 @@ function CountCard({ label, value, tone }: { label: string; value: number; tone:
       <p className={cn("font-display text-xl leading-none", tone)}>{value}</p>
       <p className="mt-1 text-[11px] text-muted-foreground">{label}</p>
     </div>
+  );
+}
+
+function LibraryLists() {
+  const { data, isLoading } = trpc.lists.overview.useQuery();
+  const lists = data ?? [];
+
+  return (
+    <section className="space-y-2.5">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber">
+            Coleções
+          </p>
+          <h2 className="font-display text-xl leading-tight">Suas listas</h2>
+        </div>
+        <Link
+          href="/lists"
+          className="flex items-center gap-1 pb-1 text-xs text-muted-foreground transition hover:text-foreground">
+          {lists.length > 0 ? "Ver todas" : "Gerenciar"}
+          <ArrowRight size={12} />
+        </Link>
+      </div>
+
+      {isLoading && (
+        <div className="no-scrollbar flex gap-2.5 overflow-x-auto">
+          {Array.from({ length: 2 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-[132px] w-[172px] shrink-0 animate-pulse rounded-2xl bg-muted"
+            />
+          ))}
+        </div>
+      )}
+
+      {!isLoading && lists.length === 0 && (
+        <Link
+          href="/lists"
+          className="flex items-center gap-3 rounded-2xl border border-dashed border-border bg-card/40 px-4 py-3.5 transition hover:border-amber/50 hover:bg-card/70">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-soft text-amber">
+            <ListPlus size={18} />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-medium">Crie sua primeira lista</span>
+            <span className="block text-xs text-muted-foreground">
+              Junte títulos por tema, diretor, humor — e compartilhe se quiser.
+            </span>
+          </span>
+        </Link>
+      )}
+
+      {!isLoading && lists.length > 0 && (
+        <div className="no-scrollbar -mx-1 flex snap-x gap-2.5 overflow-x-auto px-1 pb-1">
+          {lists.map(list => (
+            <LibraryListCard
+              key={list.id}
+              id={list.id}
+              name={list.name}
+              itemCount={list.itemCount}
+              isPublic={list.isPublic}
+              posters={list.posters}
+            />
+          ))}
+          <Link
+            href="/lists"
+            className="flex w-[118px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-muted-foreground transition hover:border-amber/50 hover:text-amber">
+            <ListPlus size={20} />
+            <span className="text-xs">Nova lista</span>
+          </Link>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function LibraryListCard({
+  id,
+  name,
+  itemCount,
+  isPublic,
+  posters,
+}: {
+  id: number;
+  name: string;
+  itemCount: number;
+  isPublic: boolean;
+  posters: string[];
+}) {
+  return (
+    <Link
+      href={`/lists/${id}`}
+      className="group w-[172px] shrink-0 snap-start overflow-hidden rounded-2xl border border-border bg-card/50 transition hover:border-amber/40">
+      <div className="relative grid h-[86px] grid-cols-3 gap-px bg-muted">
+        {posters.length > 0 ? (
+          posters.map((path, index) => (
+            <img
+              key={`${path}-${index}`}
+              src={posterUrl(path) ?? ""}
+              alt=""
+              loading="lazy"
+              className="h-full w-full object-cover opacity-90 transition group-hover:opacity-100"
+            />
+          ))
+        ) : (
+          <div className="col-span-3 flex items-center justify-center text-muted-foreground">
+            <Sparkles size={20} />
+          </div>
+        )}
+        <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur">
+          {isPublic ? <Globe2 size={9} /> : <Lock size={9} />}
+          {isPublic ? "Pública" : "Privada"}
+        </span>
+      </div>
+      <div className="px-3 py-2">
+        <p className="truncate text-[13px] font-medium leading-tight">{name}</p>
+        <p className="mt-0.5 text-[11px] text-muted-foreground">
+          {itemCount} {itemCount === 1 ? "título" : "títulos"}
+        </p>
+      </div>
+    </Link>
   );
 }

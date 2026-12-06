@@ -57,8 +57,12 @@ export function ThemeProvider({
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#12100d" : "#f7f2e9");
+    // A cor da barra do Safari/PWA acompanha o tema escolhido, não o do sistema.
+    const color = theme === "dark" ? "#12100d" : "#f7f2e9";
+    document.querySelectorAll('meta[name="theme-color"]').forEach(meta => {
+      meta.setAttribute("content", color);
+      meta.removeAttribute("media");
+    });
   }, [theme]);
 
   const setMode = useCallback(

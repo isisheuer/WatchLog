@@ -1,4 +1,8 @@
 export const COOKIE_NAME = "webdev_app_session";
+// Sessão do login com Google. Nome próprio porque o gateway da plataforma
+// reserva `webdev_app_session` para a sessão Manus.
+export const GOOGLE_COOKIE_NAME = "watchlog_session";
+export const GOOGLE_OPEN_ID_PREFIX = "google:";
 export const ONE_YEAR_MS = 1000 * 60 * 60 * 24 * 365;
 export const AXIOS_TIMEOUT_MS = 30_000;
 export const UNAUTHED_ERR_MSG = 'Please login (10001)';
