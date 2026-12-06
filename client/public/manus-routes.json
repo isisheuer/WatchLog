@@ -1,0 +1,13 @@
+{
+  "routes": [
+    { "path": "/", "title": "Início" },
+    { "path": "/search", "title": "Buscar título" },
+    { "path": "/title/:mediaType/:tmdbId", "title": "Detalhes do título" },
+    { "path": "/library", "title": "Minha biblioteca" },
+    { "path": "/diary", "title": "Diário" },
+    { "path": "/stats", "title": "Estatísticas" },
+    { "path": "/lists", "title": "Minhas listas" },
+    { "path": "/lists/:id", "title": "Lista" },
+    { "path": "/profile", "title": "Perfil" }
+  ]
+}
