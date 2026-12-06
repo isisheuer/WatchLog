@@ -287,14 +287,15 @@ function toHit(result: RawSearchResult, mediaType: MediaType): SearchHit {
 export async function searchTitles(
   query: string,
   page = 1,
-  type: "multi" | "movie" | "tv" = "multi"
+  type: "multi" | "movie" | "tv" = "multi",
+  language = DEFAULT_LANGUAGE
 ): Promise<{ hits: SearchHit[]; page: number; totalPages: number }> {
   const path = type === "multi" ? "/search/multi" : `/search/${type}`;
   const data = await request<{
     results?: RawSearchResult[];
     page?: number;
     total_pages?: number;
-  }>(path, { query, page, include_adult: "false" });
+  }>(path, { query, page, include_adult: "false" }, language);
 
   const hits = (data.results ?? [])
     .filter(result => result.media_type !== "person")
