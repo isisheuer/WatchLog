@@ -1,4 +1,5 @@
 import { COOKIE_NAME } from "@shared/const";
+import { TRPCError } from "@trpc/server";
 import { GOOGLE_COOKIE_NAME, GOOGLE_OPEN_ID_PREFIX, ONE_YEAR_MS } from "@shared/const";
 import { z } from "zod";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -28,7 +29,19 @@ export const appRouter = router({
     googleLogin: publicProcedure
       .input(z.object({ idToken: z.string().min(20) }))
       .mutation(async ({ ctx, input }) => {
-        const identity = await verifyGoogleIdToken(input.idToken);
+        let identity;
+        try {
+          identity = await verifyGoogleIdToken(input.idToken);
+        } catch (error) {
+          console.warn(
+            "[Google] Falha ao validar o token:",
+            error instanceof Error ? error.message : error
+          );
+          throw new TRPCError({
+            code: "UNAUTHORIZED",
+            message: "Não foi possível validar sua conta Google. Tente entrar novamente.",
+          });
+        }
         const openId = `${GOOGLE_OPEN_ID_PREFIX}${identity.sub}`;
 
         await db.upsertUser({
