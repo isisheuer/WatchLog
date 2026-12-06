@@ -80,6 +80,12 @@ export async function getDb() {
   return _db;
 }
 
+/** mysql2 devolve [ResultSetHeader, ...]; o insertId fica no primeiro item. */
+function readInsertId(result: unknown): number {
+  const first = Array.isArray(result) ? result[0] : result;
+  return Number((first as { insertId?: number } | null)?.insertId ?? 0);
+}
+
 async function requireDb() {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
@@ -426,8 +432,7 @@ export async function createDiaryEntry(
     platform: input.platform ?? null,
     isRewatch: input.isRewatch ?? false,
   });
-  const id = Number((result as unknown as { insertId?: number }).insertId ?? 0);
-  return id;
+  return readInsertId(result);
 }
 
 export async function updateDiaryEntry(
@@ -586,8 +591,7 @@ export async function createList(
     description: input.description ?? null,
     isPublic: input.isPublic ?? false,
   });
-  const id = Number((result as unknown as { insertId?: number }).insertId ?? 0);
-  return getList(id);
+  return getList(readInsertId(result));
 }
 
 export async function updateList(

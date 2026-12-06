@@ -53,7 +53,8 @@ export function computeStats(input: StatsInput): StatsResult {
   const watchedRows = library.filter(row => row.item.status === "watched");
 
   const movies = watchedRows.filter(row => row.title.mediaType === "movie");
-  const series = watchedRows.filter(row => row.title.mediaType === "tv");
+  // Séries são contadas como "registradas" (qualquer status), como no documento.
+  const series = library.filter(row => row.title.mediaType === "tv");
 
   const movieMinutes = movies.reduce(
     (total, row) => total + (row.title.runtime ?? FALLBACK_MOVIE_RUNTIME),
