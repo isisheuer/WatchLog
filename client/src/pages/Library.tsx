@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Link, useSearch } from "wouter";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useSearch } from "wouter";
 import {
   ArrowRight,
   ArrowUpDown,
@@ -27,49 +27,58 @@ import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
 import { PosterCard, PosterGrid } from "@/components/PosterCard";
 import { PosterSkeleton } from "@/components/Skeletons";
-import { posterUrl, ratingToStars, type LibraryStatus } from "@/lib/format";
+import { posterUrl, ratingToStars } from "@/lib/format";
+import {
+  countAdvancedFilters,
+  DEFAULT_FILTERS,
+  describeActiveFilters,
+  hasActiveFilters,
+  resolveInitialFilters,
+  saveFilters,
+  SORTS,
+  STATUS_TABS,
+  TYPE_OPTIONS,
+  type LibraryFilters,
+  type SortKey,
+  type StatusFilter,
+  type TypeFilter,
+} from "@/lib/libraryFilters";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 
-type StatusFilter = "all" | LibraryStatus;
-type TypeFilter = "all" | "movie" | "tv";
-type SortKey = "recent" | "release" | "alpha" | "rating" | "mostWatched";
-
-const SORTS: Array<{ value: SortKey; label: string }> = [
-  { value: "recent", label: "Adicionados recentemente" },
-  { value: "release", label: "Data de lançamento" },
-  { value: "alpha", label: "Ordem alfabética" },
-  { value: "rating", label: "Melhor avaliação" },
-  { value: "mostWatched", label: "Mais assistidos" },
-];
-
-const STATUS_TABS: Array<{ value: StatusFilter; label: string }> = [
-  { value: "all", label: "Tudo" },
-  { value: "watched", label: "Assistidos" },
-  { value: "watching", label: "Assistindo" },
-  { value: "watchlist", label: "Na fila" },
-  { value: "dropped", label: "Abandonados" },
-];
-
 export default function Library() {
   const params = useSearch();
-  const initialStatus = new URLSearchParams(params).get("status");
-  const initialQuery = new URLSearchParams(params).get("q") ?? "";
+  const [, navigate] = useLocation();
+  const [initialFilters] = useState<LibraryFilters>(() => resolveInitialFilters(params));
 
-  const [type, setType] = useState<TypeFilter>("all");
-  const [status, setStatus] = useState<StatusFilter>(
-    (["watched", "watchlist", "watching", "dropped"] as string[]).includes(initialStatus ?? "")
-      ? (initialStatus as StatusFilter)
-      : "all"
-  );
-  const [sort, setSort] = useState<SortKey>("recent");
-  const [q, setQ] = useState(initialQuery);
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [genre, setGenre] = useState<string>("");
-  const [yearFrom, setYearFrom] = useState("");
-  const [yearTo, setYearTo] = useState("");
-  const [minRating, setMinRating] = useState("");
+  const [type, setType] = useState<TypeFilter>(initialFilters.type);
+  const [status, setStatus] = useState<StatusFilter>(initialFilters.status);
+  const [sort, setSort] = useState<SortKey>(initialFilters.sort);
+  const [q, setQ] = useState(initialFilters.q);
+  const [favoritesOnly, setFavoritesOnly] = useState(initialFilters.favoritesOnly);
+  const [genre, setGenre] = useState<string>(initialFilters.genre);
+  const [yearFrom, setYearFrom] = useState(initialFilters.yearFrom);
+  const [yearTo, setYearTo] = useState(initialFilters.yearTo);
+  const [minRating, setMinRating] = useState(initialFilters.minRating);
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const currentFilters = useMemo<LibraryFilters>(
+    () => ({ type, status, sort, q, favoritesOnly, genre, yearFrom, yearTo, minRating }),
+    [type, status, sort, q, favoritesOnly, genre, yearFrom, yearTo, minRating]
+  );
+
+  // Mantém os filtros escolhidos para quando o usuário voltar de um título.
+  useEffect(() => {
+    saveFilters(currentFilters);
+  }, [currentFilters]);
+
+  // Consome os parâmetros da URL uma única vez, para que um "voltar" do navegador
+  // não traga de volta um filtro antigo por cima do que está guardado na sessão.
+  useEffect(() => {
+    if (window.location.search) {
+      navigate("/library", { replace: true });
+    }
+  }, [navigate]);
 
   const query = trpc.library.list.useQuery({
     type,
@@ -83,10 +92,7 @@ export default function Library() {
     minRating: minRating ? Number(minRating) : undefined,
   });
 
-  const activeFilters = useMemo(
-    () => [genre, yearFrom, yearTo, minRating, favoritesOnly ? "favoritos" : ""].filter(Boolean).length,
-    [genre, yearFrom, yearTo, minRating, favoritesOnly]
-  );
+  const activeFilters = countAdvancedFilters(currentFilters);
 
   const counts = query.data?.counts;
   const items = query.data?.items ?? [];
@@ -98,6 +104,15 @@ export default function Library() {
     setMinRating("");
     setFavoritesOnly(false);
   };
+
+  const resetFilters = () => {
+    setType(DEFAULT_FILTERS.type);
+    setStatus(DEFAULT_FILTERS.status);
+    setQ(DEFAULT_FILTERS.q);
+    clearFilters();
+  };
+
+  const filtersActive = hasActiveFilters(currentFilters);
 
   return (
     <div className="container space-y-6 pt-6">
@@ -125,13 +140,7 @@ export default function Library() {
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { value: "all", label: "Tudo" },
-              { value: "movie", label: "Filmes" },
-              { value: "tv", label: "Séries" },
-            ] as const
-          ).map(option => (
+          {TYPE_OPTIONS.map(option => (
             <button
               key={option.value}
               type="button"
@@ -145,7 +154,7 @@ export default function Library() {
               {option.label}
             </button>
           ))}
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <div className="relative">
               <select
                 value={sort}
@@ -197,6 +206,23 @@ export default function Library() {
           )}
         </div>
 
+        {filtersActive && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-amber/30 bg-amber-soft/50 px-3 py-2">
+            <p className="min-w-0 truncate text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">Filtros ativos:</span>{" "}
+              {describeActiveFilters(currentFilters).join(" · ")}
+            </p>
+            <button
+              type="button"
+              onClick={resetFilters}
+              aria-label="Limpar filtros"
+              className="shrink-0 text-xs font-medium text-amber transition hover:underline">
+              <span className="hidden sm:inline">Limpar filtros</span>
+              <span className="sm:hidden">Limpar</span>
+            </button>
+          </div>
+        )}
+
         <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
           {STATUS_TABS.map(tab => {
             const count =
@@ -243,12 +269,7 @@ export default function Library() {
                 type="button"
                 variant="outline"
                 className="rounded-full"
-                onClick={() => {
-                  clearFilters();
-                  setStatus("all");
-                  setType("all");
-                  setQ("");
-                }}>
+                onClick={resetFilters}>
                 Limpar filtros
               </Button>
             ) : (
